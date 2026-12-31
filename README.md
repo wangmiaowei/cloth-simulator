@@ -6,7 +6,7 @@ Cloth in your browser, solved by a 4.9 KB rule instead of a neural network.
 
 ![A cloth draped over a ball](preview.jpg)
 
-Drag the cloth, the ball or the background. Pin or release the corners. Change wind, stiffness, weight and friction. One HTML file, about 107 KB, works offline.
+Drag the cloth, the ball or the background. Pin or release the corners. Change wind, stiffness, weight and friction. The cloth does not pass through itself. One HTML file, about 195 KB, works offline.
 
 ## Heuristic learning
 
@@ -30,7 +30,7 @@ move = rule.update(g, g_prev, move, pinned, ring, state)           # once per it
 - `pinned`: which points are held, `(n,)` of bool
 - `ring(v)`: your function that averages an `(n, k)` array over each point and its neighbours
 
-Keep `state`, `g_prev` and `move` from one time step to the next. The rule does not handle cloth passing through itself: that needs a contact force in your gradient.
+Keep `state`, `g_prev` and `move` from one time step to the next. The rule alone does not stop cloth from passing through itself. The page adds a contact force to the gradient and shortens every move that would cross another layer.
 
 ## Compared with NeDO
 
@@ -42,6 +42,6 @@ Means over 8 test scenes that were made after the rule was finished:
 | Size, code and weights | 4.9 KB | 466 KB |
 | Distance from ground truth, mean ± std | 5.0 ± 8.5 mm | 7.4 ± 9.2 mm |
 
-The rule is faster in 7 of the 8 scenes and closer to ground truth in 6 of them. Distance is measured with 10 iterations per step; ground truth is a fully converged Newton solver. Time was measured in C++ on one CPU thread of an Apple M4 Pro. The scenes are small (416 to 1,927 points) and have no contact of the cloth with itself. GPU speed was not measured.
+The rule is faster in 7 of the 8 scenes and closer to ground truth in 6 of them. Distance is measured with 10 iterations per step; ground truth is a fully converged Newton solver. Time was measured in C++ on one CPU thread of an Apple M4 Pro. The scenes are small (416 to 1,927 points) and, unlike the page, have no contact of the cloth with itself. GPU speed was not measured.
 
 Miaowei Wang
