@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Cloth Simulator</title>
+<title>HeDO Cloth Simulator</title>
 <style>
 :root{--ink:#2b2926;--soft:#6d6860;--line:rgba(60,52,42,.16);--panel:rgba(250,248,244,.82);--accent:#8c2f26}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -39,13 +39,14 @@ dialog::backdrop{background:rgba(40,32,24,.35)}
 dialog h2{outline:0;font-size:17px;margin:0 0 8px}dialog h3{font-size:14px;margin:16px 0 4px}dialog p,dialog ul{margin:0 0 8px}dialog ul{padding-left:18px}
 #fail{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px}
 @media (max-width:420px){.b{padding:0 13px}#panel{padding:8px 12px 10px;column-gap:16px}}
+@media (max-width:385px){#pins{grid-template-columns:38px 38px}#row{gap:6px}#row span{display:none}.b{padding:0 8px}}
 @media (min-width:640px){#panel{grid-template-columns:repeat(4,1fr) auto;width:min(980px,calc(100% - 24px));align-items:center;padding:8px 16px}#row{grid-column:auto;margin:0}#row span{display:none}}
 @media (min-width:640px) and (max-width:900px){#panel{column-gap:12px;padding:6px 12px}label{font-size:12px}.b{padding:0 11px}#row{gap:6px}}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Cloth over a sphere. Drag the cloth, the sphere or the background."></canvas>
-<div id="top"><h1>Cloth Simulator</h1><div id="read" role="status" aria-live="off"></div></div>
+<div id="top"><h1>HeDO Cloth Simulator</h1><div id="read" role="status" aria-live="off"></div></div>
 <button id="info" aria-label="About this simulation"><span>i</span></button>
 <div id="panel">
 <label>Wind<output id="o0"></output><input type="range" id="s0" min="0" max="3" step=".1" value="0"></label>
@@ -56,7 +57,7 @@ dialog h2{outline:0;font-size:17px;margin:0 0 8px}dialog h3{font-size:14px;margi
 </div>
 <dialog id="about"><h2 tabindex="-1" autofocus>About this cloth</h2>
 <p>A square of cloth, 39 cm wide, made of 1,600 points about 1 cm apart. Every time step looks for the shape with the least energy: inertia, stretch and shear (stable Neo-Hookean), bending at every edge, gravity, contact and friction, with the ball, the floor and the cloth itself.</p>
-<p>The solver is a 4.9 KB rule found by heuristic learning: an AI coding agent wrote it and improved it by trial and score. No neural network. It learns a small spring model of the cloth while it solves, and needs one force evaluation per iteration.</p>
+<p>The solver is <b>HeDO</b>, the Heuristic Deformable Optimizer: a 4.9 KB rule found by heuristic learning. An AI coding agent wrote it and improved it by trial and score. No neural network. It learns a small spring model of the cloth while it solves, and needs one force evaluation per iteration.</p>
 <h3>The numbers</h3>
 <p><b>Iterations</b>: how often the last time step was improved. <b>Residual</b>: unbalanced force that is left, compared with the start of the step; it means little once the cloth lies still. <b>Step</b>: length of a time step. <b>Speed</b>: 100 % is real time.</p>
 <h3>Different from the test bed</h3>

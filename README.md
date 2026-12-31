@@ -1,4 +1,4 @@
-# Cloth Simulator
+# HeDO: Heuristic Deformable Optimizer
 
 Cloth in your browser, solved by a 4.9 KB rule instead of a neural network.
 
@@ -10,7 +10,7 @@ Drag the cloth, the ball or the background. Pin or release the corners. Change w
 
 ## Heuristic learning
 
-An AI coding agent wrote the rule and improved it by trial and score. There is no neural network and no gradient descent on weights. While it solves, the rule learns a small spring model of the cloth. It needs one force evaluation per iteration.
+HeDO is one small update rule. An AI coding agent wrote it and improved it by trial and score. There is no neural network and no gradient descent on weights. While it solves, the rule learns a small spring model of the cloth. It needs one force evaluation per iteration.
 
 ## Use the rule
 
@@ -34,9 +34,11 @@ Keep `state`, `g_prev` and `move` from one time step to the next. The rule alone
 
 ## Compared with NeDO
 
+NeDO, the Neural Deformable Optimizer, is a learned network for the same task.
+
 Means over 8 test scenes that were made after the rule was finished:
 
-| | Heuristic learning (ours) | [NeDO](https://github.com/zhojyu/nedo) network |
+| | HeDO (ours) | [NeDO](https://github.com/zhojyu/nedo) network |
 |---|---|---|
 | Time per step to 1 % residual | 8.1 ms | 22.8 ms |
 | Size, code and weights | 4.9 KB | 466 KB |
