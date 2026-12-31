@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cloth Simulator</title>
+<style>
+:root{--ink:#2b2926;--soft:#6d6860;--line:rgba(60,52,42,.16);--panel:rgba(250,248,244,.82);--accent:#8c2f26}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfc9c0;color:var(--ink);font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+canvas.hold{cursor:grabbing}
+#top{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));pointer-events:none;margin:-8px -12px;padding:8px 12px 9px;border-radius:14px;background:rgba(250,248,244,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+h1{font-size:17px;font-weight:600;margin:0 0 4px;letter-spacing:.005em}
+#read{font-variant-numeric:tabular-nums;font-size:12px;color:var(--soft);line-height:1.5}
+#read b{font-weight:600;color:var(--ink)}
+#info{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;border:0;background:rgba(250,248,244,.5);color:var(--ink);font:600 15px/1 Georgia,serif;cursor:pointer}
+#info span{display:grid;place-items:center;width:28px;height:28px;margin:auto;border-radius:50%;border:1.5px solid currentColor;font-style:italic}
+#panel{position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));width:min(680px,calc(100% - 24px));background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:16px;padding:10px 14px 12px;display:grid;grid-template-columns:1fr 1fr;column-gap:20px;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 6px 24px rgba(60,45,30,.12)}
+label{display:grid;grid-template-columns:1fr auto;font-size:13px;padding-top:4px}
+label output{color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{grid-column:1/3;width:100%;height:32px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent) var(--p,50%),var(--line) var(--p,50%))}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent) var(--p,50%),var(--line) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 1px var(--line),0 2px 5px rgba(50,35,20,.25)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 1px var(--line),0 2px 5px rgba(50,35,20,.25)}
+#row{grid-column:1/3;display:flex;align-items:center;gap:10px;margin-top:4px}
+#pins{display:grid;grid-template-columns:46px 46px;gap:0;position:relative}
+#pins:before{content:"Pins";position:absolute;inset:14px 18px;border:1.5px solid var(--line);border-radius:3px;display:grid;place-items:center;font-size:12px;color:var(--soft)}
+#pins button{width:46px;height:38px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center;position:relative}
+#pins i{width:14px;height:14px;border-radius:50%;background:#fbf9f6;border:1.5px solid #9b948a;transition:background .15s,border-color .15s}
+#pins button[aria-pressed=true] i{background:var(--accent);border-color:var(--accent)}
+#pins+span{font-size:12px;color:var(--soft);line-height:1.3;flex:1;min-width:0}
+.b{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.7);color:var(--ink);font:inherit;font-weight:500;cursor:pointer}
+.b:active{background:#fff}.b.main{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+dialog{max-width:min(560px,calc(100% - 32px));max-height:min(80vh,720px);border:0;border-radius:16px;padding:22px 24px;background:#faf8f4;color:var(--ink);line-height:1.5;overflow:auto}
+dialog::backdrop{background:rgba(40,32,24,.35)}
+dialog h2{outline:0;font-size:17px;margin:0 0 8px}dialog h3{font-size:14px;margin:16px 0 4px}dialog p,dialog ul{margin:0 0 8px}dialog ul{padding-left:18px}
+#fail{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px}
+@media (max-width:420px){.b{padding:0 13px}#panel{padding:8px 12px 10px;column-gap:16px}}
+@media (min-width:640px){#panel{grid-template-columns:repeat(4,1fr) auto;width:min(980px,calc(100% - 24px));align-items:center;padding:8px 16px}#row{grid-column:auto;margin:0}#row span{display:none}}
+@media (min-width:640px) and (max-width:900px){#panel{column-gap:12px;padding:6px 12px}label{font-size:12px}.b{padding:0 11px}#row{gap:6px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Cloth over a sphere. Drag the cloth, the sphere or the background."></canvas>
+<div id="top"><h1>Cloth Simulator</h1><div id="read" role="status" aria-live="off"></div></div>
+<button id="info" aria-label="About this simulation"><span>i</span></button>
+<div id="panel">
+<label>Wind<output id="o0"></output><input type="range" id="s0" min="0" max="3" step=".1" value="0"></label>
+<label>Stiffness<output id="o1"></output><input type="range" id="s1" min="-1.3" max="1.7" step=".05" value="0"></label>
+<label>Weight<output id="o2"></output><input type="range" id="s2" min="-1" max="0" step=".01" value="-.7"></label>
+<label>Friction<output id="o3"></output><input type="range" id="s3" min="0" max="1" step=".05" value=".4"></label>
+<div id="row"><div id="pins"></div><span></span><button class="b" id="hang">Hang</button><button class="b" id="drape">Drape</button><button class="b main" id="reset">Reset</button></div>
+</div>
+<dialog id="about"><h2 tabindex="-1" autofocus>About this cloth</h2>
+<p>A square of cloth, 39 cm wide, made of 1,600 points about 1 cm apart. Every time step looks for the shape with the least energy: inertia, stretch and shear (stable Neo-Hookean), bending at every edge, gravity, contact and friction.</p>
+<p>The solver is a 4.9 KB rule found by heuristic learning: an AI coding agent wrote it and improved it by trial and score. No neural network. It learns a small spring model of the cloth while it solves, and needs one force evaluation per iteration.</p>
+<h3>The numbers</h3>
+<p><b>Iterations</b>: how often the last time step was improved. <b>Residual</b>: unbalanced force that is left, compared with the start of the step; it means little once the cloth lies still. <b>Step</b>: length of a time step. <b>Speed</b>: 100 % is real time.</p>
+<h3>Different from the test bed</h3>
+<ul>
+<li><b>Iterations.</b> The test bed uses fixed budgets of 5 to 30. Here a step of 1/300 s ends at 1 % residual. After 20 iterations 5 % is enough, and 40 is the limit.</li>
+<li><b>Slower devices</b> stop at 3 or 10 %. If that is still too slow, steps become 1/150 or 1/100 s, and in the end the cloth moves in slow motion.</li>
+<li><b>Bad steps.</b> A step that ends worse than half its start is repeated as two half steps. If the cloth is still stuck, it is laid out again.</li>
+<li><b>Friction</b> remembers where the cloth sticks. In the test bed it would creep down a slope for ever. The slider is for the ball; the floor keeps at least 0.3.</li>
+<li><b>Air and wind</b> are added as a rough model: pressure on each triangle, fixed during a step. Air also stands for the damping inside real cloth.</li>
+<li><b>Precision.</b> Forces are computed in double precision, the rule in single precision. The rule skips points whose neighbours are all pinned.</li>
+<li><b>Fingers</b> have limited speed and strength, so that cloth is not torn through the ball.</li>
+</ul>
+<h3>Missing</h3>
+<p><b>Cloth against itself.</b> Folds can pass through each other. The test bed has no such contact either.</p>
+<p>Weave, hem and stitches are drawn, not simulated.</p><button class="b main" id="close">Close</button></dialog>
+<div id="fail"><p>This page needs WebGL2 and WebAssembly.</p></div>
+<script id="sim">
+// Cloth physics: mesh, implicit Euler step, solver loop. No DOM. Runs in a Worker, in the page, or in a shell (tests).
+// Energy: lab/cloth.cpp of the test bed. Solver: final/rule.py (rule A), one gradient per iteration.
+// grad() and update() exist twice: in core.c (WebAssembly with SIMD, the fast path) and here in plain JavaScript (readable, and the fallback).
+function Sim(wasm, o) {
+  o = Object.assign({ side: .39, edge: .01, seed: 7, js: false }, o);
+  const G9 = 9.81, sqrt = Math.sqrt;
+  // ---------- mesh: tri_sheet of lab/meshes.py (jittered interior, then edge flips to Delaunay)
+  let q = o.seed >>> 0;
+  const rnd = () => { q = q + 0x6D2B79F5 | 0; let t = Math.imul(q ^ q >>> 15, 1 | q); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };
+  const nx = Math.round(o.side / o.edge) + 1, n = nx * nx, UV = new Float64Array(2 * n);
+  for (let j = 0; j < nx; j++) for (let i = 0; i < nx; i++) {
+    const inn = i > 0 && j > 0 && i < nx - 1 && j < nx - 1, k = j * nx + i;
+    UV[2 * k] = o.side * (i / (nx - 1) - .5) + (inn ? (rnd() - .5) * .4 * o.edge : 0); UV[2 * k + 1] = o.side * (j / (nx - 1) - .5) + (inn ? (rnd() - .5) * .4 * o.edge : 0);
+  }
+  let F = [];
+  for (let j = 0; j < nx - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = b + nx, d = a + nx; (i + j) % 2 ? F.push([a, b, c], [a, c, d]) : F.push([a, b, d], [b, c, d]) }
+  const orient = (a, b, c) => (UV[2 * b] - UV[2 * a]) * (UV[2 * c + 1] - UV[2 * a + 1]) - (UV[2 * b + 1] - UV[2 * a + 1]) * (UV[2 * c] - UV[2 * a]);
+  const angle = (a, b, c) => { const x = UV[2 * a] - UV[2 * c], y = UV[2 * a + 1] - UV[2 * c + 1], u = UV[2 * b] - UV[2 * c], v = UV[2 * b + 1] - UV[2 * c + 1]; return Math.acos((x * u + y * v) / Math.hypot(x, y) / Math.hypot(u, v)) };
+  const edges = () => { const E = new Map; F.forEach((t, f) => { for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], key = Math.min(a, b) * n + Math.max(a, b); E.has(key) ? E.get(key).push([a, b, t[(k + 2) % 3], f]) : E.set(key, [[a, b, t[(k + 2) % 3], f]]) } }); return E };
+  for (let pass = 0; pass < 20; pass++) {
+    let flips = 0; const hit = new Set;
+    for (const L of edges().values()) {
+      if (L.length < 2 || hit.has(L[0][3]) || hit.has(L[1][3])) continue;
+      const [a, b, c, f] = L[0], d = L[1][2], g = L[1][3]; if (angle(a, b, c) + angle(a, b, d) <= Math.PI + 1e-9) continue;
+      const s = [c, d, a], t = [c, d, b]; if (orient(...s) < 0) s.reverse(); if (orient(...t) < 0) t.reverse();
+      if (Math.min(orient(...s), orient(...t)) > 1e-12) { F[f] = s; F[g] = t; hit.add(f); hit.add(g); flips++ }
+    }
+    if (!flips) break;
+  }
+  const H = [...edges().values()].filter(L => L.length > 1).map(L => [L[0][2], L[1][2], L[0][0], L[0][1]]), nf = F.length, nh = H.length, ns = 2;   // two bodies: sphere and floor
+  // ---------- memory shared with the WebAssembly module
+  const mem = new WebAssembly.Memory({ initial: 256 }); let top = 65536 * 2;
+  const alloc = (T, k) => { const a = new T(mem.buffer, top, k); top += k * T.BYTES_PER_ELEMENT + 15 & -16; if (top > mem.buffer.byteLength) throw 'memory'; return a }, D = k => alloc(Float64Array, k), I = k => alloc(Int32Array, k);
+  const face = I(3 * nf), hinge = I(4 * nh), m0 = D(nf), m1 = D(nf), m3 = D(nf), area = D(nf), hw = D(nh), share = new Float64Array(n), mass = D(n), inert = D(3 * n), cur = D(3 * n), pin = alloc(Uint8Array, n),
+    pt = D(3 * n * ns), nrm = D(3 * n * ns), disp = D(3 * n * ns), load = D(n * ns), x = D(3 * n), g = D(3 * n), pull = D(3 * n), gprev = D(3 * n), v = new Float64Array(3 * n), vp = new Float64Array(3 * n), air = new Float64Array(3 * n), slip = new Float64Array(3 * n * ns), target = new Float64Array(3 * n);
+  F.forEach((t, f) => {
+    face.set(t, 3 * f); const [a, b, c] = t, ax = UV[2 * b] - UV[2 * a], ay = UV[2 * b + 1] - UV[2 * a + 1], bx = UV[2 * c] - UV[2 * a], by = UV[2 * c + 1] - UV[2 * a + 1], l = Math.hypot(ax, ay), p = (bx * ax + by * ay) / l, h = Math.abs(ax * by - ay * bx) / l;
+    m0[f] = 1 / l; m1[f] = -p / (l * h); m3[f] = 1 / h; area[f] = l * h / 2; for (const i of t) share[i] += area[f] / 3;
+  });
+  H.forEach((t, h) => { hinge.set(t, 4 * h); hw[h] = Math.hypot(UV[2 * t[2]] - UV[2 * t[3]], UV[2 * t[2] + 1] - UV[2 * t[3] + 1]) });
+  // one ring including the vertex itself
+  const R_ = Array.from({ length: n }, (_, i) => new Set([i])); for (const t of F) for (const a of t) for (const b of t) R_[a].add(b);
+  const gp = I(n + 1), gn = I(R_.reduce((s, r) => s + r.size, 0)); R_.forEach((r, i) => { const L = [...r].sort((a, b) => a - b); gn.set(L, gp[i]); gp[i + 1] = gp[i] + L.length });
+  const V4 = k => alloc(Float32Array, 4 * n * k), CD = V4(3), RR = V4(3), g0 = V4(1), moved = V4(1), Z0 = V4(1), Z1 = V4(1), pa = [V4(1), V4(1)], pb = [V4(1), V4(1)], sv = V4(1), gg = V4(1), W = V4(19);
+  // the two structures of core.c, field by field: 32 bit integers and pointers, then doubles
+  const P = { rad: [.004, .004], kc: [1000, 1000], fric: [.4, .4], eps: 0, dt: 1 / 300, grav: G9, mu: 25, lam: 50, kb: 1e-3, gnorm: 0 }, adr = a => a.byteOffset;
+  const struct = (ints, doubles) => { const k = 4 * ints.length + 7 & -8, b = adr(alloc(Uint8Array, k + 8 * doubles)), i = new Int32Array(mem.buffer, b, ints.length); i.set(ints); return [b, i, new Float64Array(mem.buffer, b + k, doubles)] };
+  const [PA, , pd] = struct([n, nf, nh, ns, ...[face, hinge, m0, m1, m3, area, hw, mass, inert, cur, pin, pt, nrm, disp, load, x, g, pull].map(adr), 0], 13);
+  const zI = [n, 0, 0, 0, 0, ...[gp, gn, g, gprev, x, pin, CD, RR, g0, moved, Z0, Z1, ...pa, ...pb, sv, gg, W].map(adr), 0], [ZA, zi, zd] = struct(zI, 18);
+  const push = () => pd.set([...P.rad, ...P.kc, ...P.fric, P.eps, P.dt, P.grav, P.mu, P.lam, P.kb, 0]);
+
+  // ---------- gradient of the incremental potential in JavaScript; returns the energy
+  function gradJS() {
+    let e = 0; const { dt, eps, mu, lam, kb } = P, i2 = 1 / (dt * dt), bulk = lam + mu;
+    for (let i = 0; i < n; i++) {
+      const a = 3 * i, k = mass[i] * i2, u = x[a] - inert[a], w = x[a + 1] - inert[a + 1], z = x[a + 2] - inert[a + 2]; let gx = k * u, gy = k * w + G9 * mass[i], gz = k * z; e += .5 * k * (u * u + w * w + z * z) + G9 * mass[i] * x[a + 1];
+      for (let s = 0; s < ns; s++) {
+        const b = 3 * (i * ns + s), nX = nrm[b], nY = nrm[b + 1], nZ = nrm[b + 2], r = P.rad[s] - ((x[a] - pt[b]) * nX + (x[a + 1] - pt[b + 1]) * nY + (x[a + 2] - pt[b + 2]) * nZ), kk = P.kc[s];
+        if (r > 0) { const l = 3 * kk * r * r; e += kk * r * r * r; gx -= l * nX; gy -= l * nY; gz -= l * nZ }                       // cubic contact
+        const fl = P.fric[s] * load[i * ns + s]; if (!(fl > 0)) continue;                                                       // smoothed friction, load of the last step
+        let p = x[a] - cur[a] - disp[b], h = x[a + 1] - cur[a + 1] - disp[b + 1], t = x[a + 2] - cur[a + 2] - disp[b + 2]; const un = p * nX + h * nY + t * nZ; p -= un * nX; h -= un * nY; t -= un * nZ;
+        const l2 = p * p + h * h + t * t, l = sqrt(l2), f = fl * (l < eps ? 2 / eps - l / (eps * eps) : 1 / l); e += fl * (l < eps ? l2 / eps - l2 * l / (3 * eps * eps) + eps / 3 : l); gx += f * p; gy += f * h; gz += f * t;
+      }
+      g[a] = gx; g[a + 1] = gy; g[a + 2] = gz;
+    }
+    for (let f = 0; f < nf; f++) {                                                                                             // membrane
+      const i = 3 * face[3 * f], j = 3 * face[3 * f + 1], k = 3 * face[3 * f + 2], a = m0[f], b = m1[f], c = m3[f], A = area[f], ux = x[j] - x[i], uy = x[j + 1] - x[i + 1], uz = x[j + 2] - x[i + 2], wx = x[k] - x[i], wy = x[k + 1] - x[i + 1], wz = x[k + 2] - x[i + 2];
+      const px = a * ux, py = a * uy, pz = a * uz, qx = b * ux + c * wx, qy = b * uy + c * wy, qz = b * uz + c * wz, cx = py * qz - pz * qy, cy = pz * qx - px * qz, cz = px * qy - py * qx, det = cx * cx + cy * cy + cz * cz, J = sqrt(Math.max(det, 1e-20)), d = (bulk * (J - 1) - mu) / J;
+      e += A * (.5 * mu * (px * px + py * py + pz * pz + qx * qx + qy * qy + qz * qz - 2 * J) + .5 * bulk * (J - 1) * (J - 1) + (det < 1e-20 ? .5 * d * (det - 1e-20) : 0));
+      const Px = A * (mu * px + d * (qy * cz - qz * cy)), Py = A * (mu * py + d * (qz * cx - qx * cz)), Pz = A * (mu * pz + d * (qx * cy - qy * cx)), Qx = A * (mu * qx + d * (cy * pz - cz * py)), Qy = A * (mu * qy + d * (cz * px - cx * pz)), Qz = A * (mu * qz + d * (cx * py - cy * px));
+      const g1x = a * Px + b * Qx, g1y = a * Py + b * Qy, g1z = a * Pz + b * Qz, g2x = c * Qx, g2y = c * Qy, g2z = c * Qz;
+      g[j] += g1x; g[j + 1] += g1y; g[j + 2] += g1z; g[k] += g2x; g[k + 1] += g2y; g[k + 2] += g2z; g[i] -= g1x + g2x; g[i + 1] -= g1y + g2y; g[i + 2] -= g1z + g2z;
+    }
+    for (let h = 0; h < nh; h++) {                                                                                             // hinges
+      const i = 3 * hinge[4 * h], j = 3 * hinge[4 * h + 1], k = 3 * hinge[4 * h + 2], l = 3 * hinge[4 * h + 3], ex = x[l] - x[k], ey = x[l + 1] - x[k + 1], ez = x[l + 2] - x[k + 2], ax = x[k] - x[i], ay = x[k + 1] - x[i + 1], az = x[k + 2] - x[i + 2], bx = x[k] - x[j], by = x[k + 1] - x[j + 1], bz = x[k + 2] - x[j + 2];
+      const Ax = ay * ez - az * ey, Ay = az * ex - ax * ez, Az = ax * ey - ay * ex, Bx = ey * bz - ez * by, By = ez * bx - ex * bz, Bz = ex * by - ey * bx, aa = Ax * Ax + Ay * Ay + Az * Az, bb = Bx * Bx + By * By + Bz * Bz, ee = ex * ex + ey * ey + ez * ez; if (!(aa >= 1e-12 && bb >= 1e-12 && ee >= 1e-12)) continue;
+      const el = sqrt(ee), th = Math.atan2(el * (ax * Bx + ay * By + az * Bz), Ax * Bx + Ay * By + Az * Bz), w = kb * hw[h]; e += .5 * w * th * th;
+      const c0 = -w * th * el / aa, c1 = -w * th * el / bb, s = -(ax * ex + ay * ey + az * ez) / ee, t = -(bx * ex + by * ey + bz * ez) / ee, ix = c0 * Ax, iy = c0 * Ay, iz = c0 * Az, jx = c1 * Bx, jy = c1 * By, jz = c1 * Bz;
+      g[i] += ix; g[i + 1] += iy; g[i + 2] += iz; g[j] += jx; g[j + 1] += jy; g[j + 2] += jz;
+      g[k] += (s - 1) * ix + (t - 1) * jx; g[k + 1] += (s - 1) * iy + (t - 1) * jy; g[k + 2] += (s - 1) * iz + (t - 1) * jz; g[l] -= s * ix + t * jx; g[l + 1] -= s * iy + t * jy; g[l + 2] -= s * iz + t * jz;
+    }
+    let s = 0; for (let i = 0; i < n; i++) { const a = 3 * i; if (pin[i]) { pull[a] = g[a]; pull[a + 1] = g[a + 1]; pull[a + 2] = g[a + 2]; g[a] = g[a + 1] = g[a + 2] = 0 } s += g[a] * g[a] + g[a + 1] * g[a + 1] + g[a + 2] * g[a + 2] } P.gnorm = sqrt(s); return e;
+  }
+
+  // ---------- rule A in JavaScript, double precision, line by line after final/rule.py
+  const START = 1e-3, DECAY = .98, FLOOR = 1e-3, SWEEPS = 8, MIX = .2, PAIRS = 2, NEW = 10, GROW = 1.2, N3 = 3 * n, vec = k => new Float64Array(k), ZERO = vec(N3);
+  const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s };
+  const ring = (a, w) => { const r = vec(a.length); for (let i = 0; i < n; i++) { const k = 1 / (gp[i + 1] - gp[i]); for (let e = gp[i]; e < gp[i + 1]; e++) for (let c = 0; c < w; c++) r[i * w + c] += a[gn[e] * w + c]; for (let c = 0; c < w; c++) r[i * w + c] *= k } return r };
+  const mul = (M, a) => { const r = vec(N3); for (let i = 0, m = 0; i < N3; i += 3, m += 9) for (let c = 0; c < 3; c++) r[i + c] = M[m + 3 * c] * a[i] + M[m + 3 * c + 1] * a[i + 1] + M[m + 3 * c + 2] * a[i + 2]; return r };
+  const mm = (A, B) => { const r = vec(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[3 * i + j] = A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j]; return r };
+  const powers = (A, ...ps) => {                                                                                               // symmetric matrix powers by Jacobi rotations
+    A = A.slice(); const U = [1, 0, 0, 0, 1, 0, 0, 0, 1], floor = FLOOR * (A[0] + A[4] + A[8]) / 3 + 1e-300;
+    for (let s = 0; s < 12; s++) {
+      if (A[1] * A[1] + A[2] * A[2] + A[5] * A[5] <= 1e-30 * (A[0] * A[0] + A[4] * A[4] + A[8] * A[8])) break;
+      for (const [p, r] of [[0, 1], [0, 2], [1, 2]]) {
+        const o = A[3 * p + r]; if (!o) continue; const h = (A[4 * r] - A[4 * p]) / (2 * o), t = (h >= 0 ? 1 : -1) / (Math.abs(h) + sqrt(h * h + 1)), c = 1 / sqrt(t * t + 1), z = t * c;
+        for (const M of [A, U]) for (let k = 0; k < 9; k += 3) { const a = M[k + p], b = M[k + r]; M[k + p] = c * a - z * b; M[k + r] = z * a + c * b } for (let k = 0; k < 3; k++) { const a = A[3 * p + k], b = A[3 * r + k]; A[3 * p + k] = c * a - z * b; A[3 * r + k] = z * a + c * b }
+      }
+    }
+    return ps.map(e => { const f = [0, 4, 8].map(k => Math.max(A[k], floor) ** e), r = vec(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[3 * i + j] = U[3 * i] * f[0] * U[3 * j] + U[3 * i + 1] * f[1] * U[3 * j + 1] + U[3 * i + 2] * f[2] * U[3 * j + 2]; return r })
+  };
+  let S; const fresh = () => ({ C: vec(9 * n), D: vec(9 * n), T: vec(9), h: vec(3), fit: null, scale: 1, pairs: [], step: [], g0: ZERO, moved: ZERO, top: 0, new: false, R: vec(9 * n), s: ZERO, gprev: ZERO });
+  function learn(s, y) {
+    const w = 1 / sqrt(dot(s, s) * dot(y, y)); for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const k = 9 * i + 3 * a + b; S.C[k] = DECAY * S.C[k] + w * y[3 * i + a] * y[3 * i + b]; S.D[k] = DECAY * S.D[k] + w * s[3 * i + a] * s[3 * i + b] }
+    const rc = ring(S.C, 9), rd = ring(S.D, 9), Ri = vec(9 * n);
+    for (let i = 0; i < n; i++) { const c = vec(9), d = vec(9); for (let k = 0; k < 9; k++) { c[k] = S.C[9 * i + k] + rc[9 * i + k]; d[k] = S.D[9 * i + k] + rd[9 * i + k] } if (!(c[0] + c[4] + c[8] > 0)) { S.R.fill(0, 9 * i, 9 * i + 9); continue } const [h, j] = powers(c, .5, -.5), [M] = powers(mm(mm(h, d), h), .5), [r, ri] = powers(mm(mm(j, M), j), .5, -.5); S.R.set(r, 9 * i); Ri.set(ri, 9 * i) }
+    const u = mul(Ri, s), ru = ring(u, 3), Fv = [ru, ring(u.map((a, i) => a - ru[i]), 3), ring(mul(S.R, s), 3)], t = ring(mul(S.R, y), 3);
+    for (let p = 0; p < 3; p++) { for (let r = 0; r < 3; r++) S.T[3 * p + r] = DECAY * S.T[3 * p + r] + w * dot(Fv[p], Fv[r]); S.h[p] = DECAY * S.h[p] + w * dot(Fv[p], t) }
+    const e = 1e-9 * (S.T[0] + S.T[4] + S.T[8]), a = S.T[0] + e, b = S.T[4] + e, c = S.T[8] + e, d = S.T[1], f = S.T[5], z = S.T[2], [X, Y, Z] = S.h, A0 = b * c - f * f, A1 = f * z - d * c, A2 = d * f - b * z, k = 1 / (a * A0 + d * A1 + z * A2);
+    S.fit = [k * (A0 * X + A1 * Y + A2 * Z), k * (A1 * X + (a * c - z * z) * Y + (d * z - a * f) * Z), k * (A2 * X + (d * z - a * f) * Y + (a * b - d * d) * Z)].map(q => Math.max(q, FLOOR));
+  }
+  function modelSolve(b) {                                                                                                     // (model Hessian)^-1 b by conjugate gradients
+    if (!S.fit) return b.map(a => START * a); const [fa, fb, fc] = S.fit; let r = mul(S.R, b), p = r.slice(), rr = dot(r, r); const z = vec(N3);
+    for (let s = 0; s < SWEEPS && rr >= 1e-300; s++) { const c = mul(S.R, mul(S.R, p)), m = ring(p, 3), h = p.map((a, i) => (fa + fb) * a + fc * c[i] - fb * m[i]), k = rr / dot(p, h); for (let i = 0; i < N3; i++) { z[i] += k * p[i]; r[i] -= k * h[i] } const rn = dot(r, r); for (let i = 0; i < N3; i++) p[i] = r[i] + rn / rr * p[i]; rr = rn }
+    return mul(S.R, z).map(a => S.scale * a);
+  }
+  function updateJS() {
+    const G = P.gnorm, s = S.s, gp_ = S.gprev, y = vec(N3); for (let i = 0; i < N3; i++) y[i] = g[i] - gp_[i]; const sy = dot(s, y), yHy = dot(y, modelSolve(y)); let limit, d = vec(N3);
+    S.new = !S.new && (sy <= 0 || yHy > NEW * sy);
+    if (S.new) {
+      const Z = S.moved.map((a, i) => a - s[i]), Y = gp_.map((a, i) => a - S.g0[i]); limit = sqrt(dot(S.moved, S.moved)) * G / (S.top || 1) || Infinity; S.top = 0; if (dot(Z, Y) > 0) S.step = [[Z, Y]]; S.g0 = Float64Array.from(g); S.moved = ZERO;
+    } else { let ideal = 1; if (sy > 0) { if (S.fit) S.scale *= (sy / yHy) ** MIX; learn(s, y); S.pairs = [...S.pairs, [s, y]].slice(-PAIRS); ideal = Math.min(Math.max(-dot(s, gp_) / sy, .1), 2) } limit = GROW * ideal * sqrt(dot(s, s)) }
+    S.top = Math.max(S.top, G); for (let i = 0; i < N3; i++) d[i] = -g[i]; const L = [...S.step, ...S.pairs], k = [];
+    for (const [a, b] of L.slice().reverse()) { const c = dot(a, d) / dot(a, b); k.push(c); for (let i = 0; i < N3; i++) d[i] -= c * b[i] } d = modelSolve(d); for (const [a, b] of L) { const c = k.pop() - dot(b, d) / dot(a, b); for (let i = 0; i < N3; i++) d[i] += c * a[i] }
+    const len = sqrt(dot(d, d)), f = Math.min(1, limit / len); S.moved = S.moved.map((a, i) => a + d[i] * f); for (let i = 0; i < N3; i++) { d[i] = pin[i / 3 | 0] ? 0 : d[i] * f; x[i] += d[i] } S.s = d; S.gprev = Float64Array.from(g); return len;
+  }
+
+  // ---------- choice of the two implementations
+  let core = null; if (!o.js && wasm) try { core = new WebAssembly.Instance(new WebAssembly.Module(wasm), { env: { __linear_memory: mem, __stack_pointer: new WebAssembly.Global({ value: 'i32', mutable: true }, 65536 * 2), pow: Math.pow } }).exports } catch (e) { core = null }
+  const grad = () => { if (!core) return gradJS(); const e = core.grad(PA); P.gnorm = pd[12]; return e }, update = () => core ? core.update(ZA) : updateJS();
+  const forget = () => { S = fresh(); for (const a of [CD, RR, g0, moved, Z0, Z1, ...pa, ...pb, sv, gg, W, gprev]) a.fill(0); zi.set(zI); zd.fill(0); zd[0] = 1 };
+
+  // ---------- one time step
+  const A = { x, v, vp, load, slip, pin, target, air, cur, inert, g, pull, mass, share, face, UV, n, nf, nh, nx, area, hinge, H: hw, P, grad, gradJS, update, pt, nrm, disp, core: !!core, forget, zd,
+    c: [0, .1, 0], c1: [0, .1, 0], R: .09, floor: 0, tol: 1e-2, K: 20, quiet: 1e-5, wind: [0, 0, 0], still: 1, stick: 1, split: 0, lost: 0, t: 0, it: 0, res: 0, g0: 0, weight: 0, push: 0, energy: null };
+  A.material = (rho, mu, lam, kb, fr) => { P.mu = mu; P.lam = lam; P.kb = kb; P.fric = [fr, fr]; A.weight = 0; for (let i = 0; i < n; i++) A.weight += G9 * (mass[i] = rho * share[i]) };
+  // Air: not part of the test bed. One force per vertex, fixed during the step; it enters through the inertial target, so the minimised energy keeps the form of the test bed.
+  // Pressure 1/2 rho (|u|+u0) u_n along the normal, 5 % of that along the surface; u = air speed relative to the triangle, u0 = .5 m/s stands for the slow damping inside real cloth.
+  A.breeze = () => {
+    air.fill(0); const [wx, wy, wz] = A.wind, U = Math.hypot(wx, wy, wz), t = A.t; if (!U && !A.still) return;
+    for (let f = 0; f < nf; f++) {
+      const i = 3 * face[3 * f], j = 3 * face[3 * f + 1], k = 3 * face[3 * f + 2], ax = x[j] - x[i], ay = x[j + 1] - x[i + 1], az = x[j + 2] - x[i + 2], bx = x[k] - x[i], by = x[k + 1] - x[i + 1], bz = x[k + 2] - x[i + 2];
+      let nX = ay * bz - az * by, nY = az * bx - ax * bz, nZ = ax * by - ay * bx; const l = Math.hypot(nX, nY, nZ) || 1; nX /= l; nY /= l; nZ /= l; let gust = 1, up = 0, side = 0;
+      if (U) { const px = x[i], py = x[i + 1], pz = x[i + 2], s = px * wx / U + pz * wz / U - U * t; gust = 1 + .25 * Math.sin(1.7 * t) + .3 * Math.sin(23 * s + 9 * py) + .2 * Math.sin(41 * s - 17 * py + 11 * pz + 2); up = .25 * U * Math.sin(31 * s + 5 * px + 1); side = .25 * U * Math.sin(27 * s + 13 * py + 4) }
+      const ux = wx * gust - side * wz / (U || 1) - (v[i] + v[j] + v[k]) / 3, uy = wy + up - (v[i + 1] + v[j + 1] + v[k + 1]) / 3, uz = wz * gust + side * wx / (U || 1) - (v[i + 2] + v[j + 2] + v[k + 2]) / 3, un = ux * nX + uy * nY + uz * nZ, c = .5 * 1.2 * (l / 2) / 3 * (Math.hypot(ux, uy, uz) + .5), p = .95 * c * un, r = .05 * c;
+      const fx = p * nX + r * ux, fy = p * nY + r * uy, fz = p * nZ + r * uz; for (const a of [i, j, k]) { air[a] += fx; air[a + 1] += fy; air[a + 2] += fz }
+    }
+  };
+  A.prepare = dt => {                                                                                                          // class Step of lab/core.py
+    P.dt = dt; P.eps = 1e-2 * dt; push(); const [ox, oy, oz] = A.c, [cx, cy, cz] = A.c1, dx = cx - ox, dy = cy - oy, dz = cz - oz;
+    for (let i = 0; i < n; i++) {
+      const a = 3 * i, k = dt * dt / mass[i], X = x[a], Y = x[a + 1], Z = x[a + 2]; cur[a] = X; cur[a + 1] = Y; cur[a + 2] = Z; inert[a] = X + dt * v[a] + k * air[a]; inert[a + 1] = Y + dt * v[a + 1] + k * air[a + 1]; inert[a + 2] = Z + dt * v[a + 2] + k * air[a + 2];
+      if (pin[i]) for (let c = 0; c < 3; c++) x[a + c] = inert[a + c] = target[a + c]; else { x[a] = inert[a]; x[a + 1] = inert[a + 1] - Math.min(Math.max((vp[a + 1] - v[a + 1]) * dt, 0), G9 * dt * dt); x[a + 2] = inert[a + 2] }
+      let qx = X - cx, qy = Y - cy, qz = Z - cz; const l = Math.max(Math.hypot(qx, qy, qz), 1e-12), b = 6 * i; qx /= l; qy /= l; qz /= l; nrm[b] = qx; nrm[b + 1] = qy; nrm[b + 2] = qz; pt[b] = cx + A.R * qx; pt[b + 1] = cy + A.R * qy; pt[b + 2] = cz + A.R * qz; disp[b] = dx - slip[b]; disp[b + 1] = dy - slip[b + 1]; disp[b + 2] = dz - slip[b + 2];
+      nrm[b + 3] = nrm[b + 5] = 0; nrm[b + 4] = 1; pt[b + 3] = X; pt[b + 4] = A.floor; pt[b + 5] = Z; for (let c = 3; c < 6; c++) disp[b + c] = -slip[b + c];
+    }
+  };
+  A.solve = () => {                                                                                                            // until |g| <= tol |g at the start|, or |g| <= quiet x weight, ; after K iterations 5 tol (at most 10 %) will do; never more than 40
+    grad(); const first = A.g0 = P.gnorm, goal = Math.max(A.tol * first, A.quiet * A.weight), enough = Math.max(Math.min(5 * A.tol, .1) * first, goal); let k = 0; while (P.gnorm > goal && (k < A.K || P.gnorm > enough && k < 40) && P.gnorm < 30 * first) { update(); grad(); k++ } A.it = k; A.res = P.gnorm / Math.max(first, 1e-300); return k;
+  };
+  A.finish = () => {
+    const { dt } = P; let fx = 0, fy = 0, fz = 0; for (let i = 0; i < n; i++) {
+      const a = 3 * i; for (let c = 0; c < 3; c++) { vp[a + c] = v[a + c]; v[a + c] = (x[a + c] - cur[a + c]) / dt }
+      for (let s = 0; s < 2; s++) { const b = 3 * (2 * i + s), r = Math.max(P.rad[s] - ((x[a] - pt[b]) * nrm[b] + (x[a + 1] - pt[b + 1]) * nrm[b + 1] + (x[a + 2] - pt[b + 2]) * nrm[b + 2]), 0), l = load[2 * i + s] = 3 * P.kc[s] * r * r; if (!s && l) { fx -= l * nrm[b]; fy -= l * nrm[b + 1]; fz -= l * nrm[b + 2] }
+        if (!A.stick || !l) { slip[b] = slip[b + 1] = slip[b + 2] = 0; continue }                                               // sticking point: friction of the test bed starts every step from zero slip, so cloth on a slope
+        let p = x[a] - cur[a] - disp[b], q = x[a + 1] - cur[a + 1] - disp[b + 1], w = x[a + 2] - cur[a + 2] - disp[b + 2];      // creeps with up to 1 cm/s for ever. Here the slip (at most eps = 1 cm/s x dt = 33 micrometres) is carried over.
+        const un = p * nrm[b] + q * nrm[b + 1] + w * nrm[b + 2]; p -= un * nrm[b]; q -= un * nrm[b + 1]; w -= un * nrm[b + 2]; const k = Math.min(P.eps / Math.max(Math.hypot(p, q, w), 1e-300), 1); slip[b] = k * p; slip[b + 1] = k * q; slip[b + 2] = k * w }
+    } A.press = [fx, fy, fz]; A.c = A.c1.slice(); A.t += dt;
+  };
+  // A step that ends worse than half its start is thrown away and done again as two half steps, at most three times over. The rule was never tested beyond 1/150 s, and there it can diverge.
+  A.step = (dt, depth = 0) => {
+    if (!depth) A.breeze(); A.prepare(dt); A.solve(); const bad = !(P.gnorm < .5 * A.g0 || P.gnorm < 1e-3 * A.weight); if (!bad) return A.finish();
+    forget(); if (depth > 2) { for (let i = 0; i < 3 * n; i++) { x[i] = cur[i]; v[i] = vp[i] = 0 } load.fill(0); slip.fill(0); A.lost++; return } A.split++;
+    const end = A.c1, mid = end.map((a, c) => (a + A.c[c]) / 2), goal = target.slice(); for (let i = 0; i < 3 * n; i++) x[i] = cur[i]; for (let i = 0; i < n; i++) if (pin[i]) for (let c = 3 * i; c < 3 * i + 3; c++) target[c] = (goal[c] + cur[c]) / 2;
+    A.c1 = mid; A.step(dt / 2, depth + 1); target.set(goal); A.c1 = end; A.step(dt / 2, depth + 1);
+  };
+  A.energies = () => {                                                                                                         // kinetic, gravity, elastic (membrane + bending + contact), of the present state
+    let k = 0, h = 0; for (let i = 0; i < n; i++) { const a = 3 * i; k += .5 * mass[i] * (v[a] ** 2 + v[a + 1] ** 2 + v[a + 2] ** 2); h += G9 * mass[i] * x[a + 1] }
+    const keep = [inert.slice(), load.slice()]; inert.set(x); load.fill(0); push(); const e = grad() - h; inert.set(keep[0]); load.set(keep[1]); return [k, h, e];
+  };
+  A.lay = (height, turn, shift) => { const c = Math.cos(turn), s = Math.sin(turn); for (let i = 0; i < n; i++) { const a = 3 * i, u = UV[2 * i], w = UV[2 * i + 1]; x[a] = c * u - s * w + shift[0]; x[a + 1] = height; x[a + 2] = s * u + c * w + shift[1] } v.fill(0); vp.fill(0); load.fill(0); air.fill(0); slip.fill(0); pin.fill(0); A.t = 0; forget() };
+  A.material(.2, 25, 50, 1e-3, .4); A.lay(.25, 0, [0, 0]); return A;
+}
+// Drives Sim: real time, fingers, sphere, pins. Speaks through post(); the page calls it directly when it runs without a Worker.
+function Driver(wasm, opt, post) {
+  const A = Sim(wasm, opt), { n, nx, x } = A, now = () => performance.now(), hyp = Math.hypot, clamp = (a, b, c) => Math.min(Math.max(a, b), c);
+  // Test bed: 1/300 s, budgets of 5 to 30 iterations. Slower machines first get a looser stopping residual, then a longer time step.
+  const LEVEL = [[300, .01, 20], [300, .03, 10], [300, .1, 10], [150, .1, 10], [100, .1, 10]]; let level = opt.level ?? 0, fixed = opt.level != null, cost = .33, need = 9, spare = 0, late = 0;
+  const VMAX = { sphere: 1.2, cloth: 1.6 }, FMAX = { sphere: 5, cloth: 2.5 };                                       // m/s and N: a hand is neither infinitely fast nor infinitely strong
+  const corner = [0, nx - 1, n - nx, n - 1], patch = corner.map((_, k) => { const a = k & 1 ? nx - 2 : 0, b = k & 2 ? nx - 2 : 0; return [0, 1, nx, nx + 1].map(d => b * nx + a + d) }), pinned = [0, 0, 0, 0];
+  let wall = 0, done = 0, draw = 0, acc = 0, goal = null, grab = null, set = {}, wind = 0, dir = [.8, 0, .6], blow = 0, scene = 'drape', stat = { it: 0, res: 0, steps: 0, ms: 0, rate: 1 }, rate = 1, lost = 0, broken = 0, again = 0;
+  const hold = (L, on) => { for (const i of L) { A.pin[i] = on; for (let c = 0; c < 3; c++) A.target[3 * i + c] = x[3 * i + c] } };
+  const free = L => { for (const i of L) if (!patch.some((p, k) => pinned[k] && p.includes(i))) A.pin[i] = 0 };
+  const pins = (k, on) => { pinned[k] = on; on ? hold(patch[k], 1) : free(patch[k]) };
+  function start(s) {
+    scene = s; acc = 0; goal = grab = null; blow = 0; draw = 0; pinned.fill(0); A.c = s === "hang" ? [-.15, .0908, -.03] : [0, .0908, 0]; A.c1 = A.c.slice();
+    if (s === 'hang') { A.lay(.44, 0, [0, .13]); pins(0, 1); pins(1, 1); draw = .045 } else A.lay(.27, .42, [.012, .006]);
+  }
+  function material() { const s = 2 ** set.stiff; A.material(set.weight, 25 * s, 50 * s, 1e-3 * s * s, set.fric); A.P.fric[1] = Math.max(set.fric, .3) }   // the slider is for the ball; without friction on the floor the cloth would glide out of the picture
+  function move(from, to, vmax, F, fmax, dt) {                                                                       // one step towards the finger; gives way when the force gets too large
+    const d = [0, 1, 2].map(c => (to[c] - from[c]) * (1 - Math.exp(-22 * dt))), l = hyp(...d), k = l > vmax * dt ? vmax * dt / l : 1, f = hyp(...F); let m = d.map(a => a * k);
+    if (f > fmax) { const u = F.map(a => a / f), p = Math.max(m[0] * u[0] + m[1] * u[1] + m[2] * u[2], 0) + Math.min((f / fmax - 1) * .02, .3) * dt; m = m.map((a, c) => a - p * u[c]) } return from.map((a, c) => a + m[c]);
+  }
+  function step(dt) {
+    blow += (wind - blow) * (1 - Math.exp(-dt * 2)); if (blow < 1e-3 && !wind) blow = 0; A.wind = dir.map(a => a * blow);
+    if (goal) { A.c1 = move(A.c, goal, VMAX.sphere, (A.press || [0, 0, 0]).map(a => -a), FMAX.sphere, dt); A.c1[1] = Math.max(A.c1[1], A.floor + A.R + .0008) } else A.c1 = A.c.slice();
+    if (grab) {
+      const F = [0, 0, 0]; if (A.t > grab.t) for (const i of grab.ids) for (let c = 0; c < 3; c++) F[c] += A.pull[3 * i + c]; const p = move(grab.at, grab.goal, VMAX.cloth, F, FMAX.cloth, dt); p[1] = Math.max(p[1], A.floor + .004); grab.f = hyp(...F);
+      for (const i of grab.ids) for (let c = 0; c < 3; c++) A.target[3 * i + c] += p[c] - grab.at[c]; for (const i of grab.ids) A.target[3 * i + 1] = Math.max(A.target[3 * i + 1], A.floor + .003); grab.at = p;
+    }
+    if (draw > 0) { const d = Math.min(draw, .06 * dt); draw -= d; for (const [k, s] of [[0, 1], [1, -1]]) if (pinned[k]) for (const i of patch[k]) A.target[3 * i] += s * d }   // the two hands of the start scene close in, so that folds form
+    A.step(dt); broken = A.lost > lost ? broken + 1 : broken * .9; lost = A.lost; if (broken > 8) { broken = 0; again++; start(scene) }   // steps that fail even after splitting: lay the cloth out again
+  }
+  function tick(real) {
+    const [hz, tol, K] = LEVEL[level], dt = 1 / hz, t0 = now(); A.tol = tol; A.K = K; acc += Math.min(real, .05); wall += real; let k = 0, its = 0, worst = 0;
+    while (acc >= dt) { if (k && now() - t0 > 11) { acc = 0; break } step(dt); acc -= dt; k++; its += A.it + 1; worst = Math.max(worst, A.it) } const ms = now() - t0; done += k * dt; if (wall > .5) { rate = Math.min(done / wall, 1); wall = done = 0 }
+    if (k) {
+      cost += (ms / its - cost) * .1; need += (its / k - need) * .05;  stat = { it: A.it, res: A.res, g: P(), steps: k, hz, K, tol, ms, rate };
+      if (!fixed) { const load = cost * need * hz / 1000; load > .8 && level < 4 ? ++late > 20 && (level++, late = 0, spare = 0) : late = 0; load < .3 && level > 0 ? ++spare > 180 && (level--, spare = 0, late = 0) : spare = 0 }
+    }
+    const r = clamp(acc * hz, 0, 1), out = new Float32Array(3 * n), { cur } = A; for (let i = 0; i < 3 * n; i++) out[i] = k || A.t ? cur[i] + (x[i] - cur[i]) * r : x[i];
+    post({ x: out, c: A.c, stat, pinned: pinned.slice(), level, t: A.t, lost: A.lost, split: A.split, again, grab: grab ? grab.ids[0] : -1, wasm: A.core }, [out.buffer]);
+  }
+  const P = () => A.P.gnorm;
+  function on(m) {
+    if (m.set) { set = m.set; wind = set.wind; material() }
+    if (m.scene) start(m.scene);
+    if (m.pin) pins(...m.pin);
+    if ('goal' in m) goal = m.goal;
+    if (m.grab) {                                                                                                    // nearest vertex and its ring, or the whole patch of a corner
+      const k = patch.findIndex(p => p.includes(m.grab.id)), ids = k >= 0 ? patch[k].slice() : [m.grab.id, m.grab.id - 1, m.grab.id + 1, m.grab.id - nx, m.grab.id + nx].filter((i, q) => i >= 0 && i < n && !(q == 1 && m.grab.id % nx == 0) && !(q == 2 && i % nx == 0));
+      if (grab) free(grab.ids); hold(ids, 1); const at = [0, 1, 2].map(c => x[3 * m.grab.id + c]); grab = { ids, at, goal: at.slice(), off: at.map((a, c) => a - m.grab.p[c]), t: A.t };
+    }
+    if (m.to && grab) grab.goal = m.to.map((a, c) => a + grab.off[c]);
+    if (m.drop && grab) { free(grab.ids); grab = null }
+    if (m.tick != null) tick(m.tick);
+  }
+  set = { wind: 0, stiff: 0, weight: .2, fric: .4 }; material(); start('drape');
+  if (!fixed) {                                                                                                       // a short trial run decides which level this machine starts with
+    let t = 0, its = 0; for (let k = 0; k < 24; k++) { if (k === 12) { t = now(); its = 0 } A.tol = .1; A.K = 10; A.step(1 / 300); its += A.it + 1 } cost = (now() - t) / its; level = [13, 9.5, 7, 9.5, 10.5].findIndex((q, l) => cost * q * LEVEL[l][0] < 750); if (level < 0) level = 4; need = 9; start('drape');
+  }
+  on.A = A; on.step = step; on.pins = pins; on.LEVEL = LEVEL; return on;
+}
+</script>
+<script>
+const WASM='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Qv3mASBD/eQB/eYBIET95AH95gEgRf3kAf3mASBG/eQB/eYBIEf95AH95gEgSP3kAf3mASBJ/eQB/eYBIEr95AH95gEgC/3kAf3mASA7/eQBIjggOCAK/eQB/eMBIjMgOyBL/eYBIAr95AEiMiA7IEz95gEgOP3lASA7IFQgCSA0/eUBIAv95gH94wEiIiAiICIgIiAiICIgIiAiICIgQv3mASBD/eQB/eYBIET95AH95gEgRf3kAf3mASBG/eQB/eYBIEf95AH95gEgSP3kAf3mASBJ/eQB/eYBIEr95AH95gEgC/3kAf3mAf3lASIi/eUBIjv96wH94wEiNP3lASA4IDv95QEgCv3kAf3nASAJIDMgNP3kASJU/ecBIDsgMv1FIlX9UiJSIDQgMiAi/esB/eMBIlP95QEgMiBP/eYBIDsgIv3lAf3rAf3nASAJIFMgNP3kASI0/ecBICIgMv1FIjL9UiBV/U/95QEgOCAi/eUBIAr95AH95wEgPiAzIFP95AEgVCA0/eYB/eYB/ecBIDL9UiIi/eYBIDv95gEgMyBSIDj95gH95QH95AEiMyAiIEEgQf3mASA1IE795AH95AH95gEgQSBSICIgOCA7/eQB/eYB/eUBIjv95gH95AH95AEiNCAXICP95gEgDCAM/eYB/eUBID395gEiI/3mASAeICIgJCBB/eYBIDYgJP3mASA6ICX95gH95AH95AH95gEgJCA7/eYB/eQBIjj95gEiUyAiIDogQf3mASAlICT95gEgOiA3/eYB/eQB/eQB/eYBIDogO/3mAf3kASIyIAwgGf3mASAXIBr95gH95QEgPf3mASIa/eYBIlT95AH95AEiUv3mASBQID395gEiQSA4ICP95gEgMyAiIDUgNiA2/eYBIE395AH95AH95gEgNiA7/eYB/eQB/eQBIjUgHv3mASAaICIgJCA6/eYBIDYgJf3mASAlIDf95gH95AH95AH95gEgJSA7/eYB/eQBIiT95gH95AH95AEiOv3mASBRID395gEiDCAyICP95gEgJCAe/eYBIBogMyAiIE4gTSA3IDf95gH95AH95AH95gEgNyA7/eYB/eQB/eQBIjv95gH95AH95AEiNv3mAf3kAf3kASIiICL95gEiNyAeIDQgGv3mASA4IAz95gEgFyBA/eYBIBkgGf3mAf3lASA9/eYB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';
+'use strict';
+const $ = s => document.getElementById(s), H = location.hash, canvas = $('c'), gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+if (!gl || !window.WebAssembly) { $('fail').style.display = 'grid'; throw 'no WebGL2' }
+
+// ---------- shaders
+const COMMON = `#version 300 es
+precision highp float;precision highp int;precision highp sampler2DShadow;
+const float PI=3.14159265;
+uniform mat4 VP;uniform vec3 eye,F;uniform float R;
+uniform vec3 ax[36],ay[36],az[36],rad[36];uniform float bounce;uniform vec3 kx,ky,kz,kcol;uniform vec4 ball;
+uniform sampler2DShadow dome;
+const vec3 CLOTH=vec3(.30,.05,.05);
+// light of the room: 36 directions, each with its own shadow map. e: arriving on n, b: arriving on the other side
+void room(vec3 p,vec3 n,float lift,out vec3 e,out vec3 b){e=b=vec3(0);
+  for(int i=0;i<36;i++){float c=dot(n,az[i]);vec3 o=p+n*sign(c)*lift+az[i]*lift*.5-F,q=vec3(dot(o,ax[i]),dot(o,ay[i]),dot(o,az[i]))/R;float s=1.;
+    if(max(abs(q.x),abs(q.y))<.98)s=texture(dome,vec3((q.xy*.5+.5+vec2(i%6,i/6))/6.,min(.5-.5*q.z-.002,.9995)));
+    vec3 l=rad[i]*abs(c)*(s+(1.-s)*bounce*CLOTH);if(c>0.)e+=l;else b+=l;}
+  // light sent back by the floor
+  float h=clamp((p.y-F.y+.25)*2.,0.,1.);vec3 f=vec3(.30,.27,.24)*(.55+.45*h);e+=f*(.5-.5*n.y);b+=f*(.5+.5*n.y);}
+`;
+const TONE = `
+vec3 tone(vec3 c){float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04;c-=o;float p=max(c.r,max(c.g,c.b));if(p>=.76){float d=.24,n=1.-d*d/(p+d-.76);c*=n/p;float g=1.-1./(.15*(p-n)+1.);c=mix(c,vec3(n),g);}
+  c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));float r=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));return c+(r-.5)/255.;}
+vec3 back(vec2 s){return mix(vec3(.60,.565,.52),vec3(.40,.375,.345),smoothstep(-.4,1.1,length((s-vec2(.38,.62))*vec2(1.,.8))));}
+`;
+const KEY = `
+uniform sampler2DShadow keyCmp;uniform highp sampler2D keyRaw;uniform float texel;
+float ign(){return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));}
+// soft shadow of the window: distance to the blocker sets the width of the penumbra
+float key(vec3 p){vec3 o=p-F,q=vec3(dot(o,kx),dot(o,ky),dot(o,kz))/R;if(max(abs(q.x),abs(q.y))>.96)return 1.;vec2 u=q.xy*.5+.5;float z=min(.5-.5*q.z-.0012,.9995),a=ign()*6.2832,s=0.,k=0.;
+  for(int i=0;i<8;i++){float r=sqrt((float(i)+.5)/8.)*.022/R,t=a+float(i)*2.39996;float d=texture(keyRaw,u+r*vec2(cos(t),sin(t))).r;if(d<z){s+=d;k++;}}
+  if(k<.5)return 1.;float w=clamp((z-s/k)*2.*R*.16,.0011,.03)/(2.*R);s=0.;
+  for(int i=0;i<18;i++){float r=sqrt((float(i)+.5)/18.)*w,t=a+float(i)*2.39996;s+=texture(keyCmp,vec3(u+r*vec2(cos(t),sin(t)),z));}return s/18.;}
+`;
+const CLOTH_VS = COMMON + `
+layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec3 t;layout(location=3)in vec2 uv;layout(location=4)in vec3 rim;
+uniform float side,HALF;out vec3 P,N,T,E,B;out vec2 U;out float S;
+void main(){vec3 n1=normalize(n),t1=normalize(t-n1*dot(t,n1));vec3 b1=cross(t1,n1);
+  float d=HALF-max(abs(uv.x),abs(uv.y)),h=mix(.00125,.0005,smoothstep(.009,.013,d));N=n1*side;S=side;
+  if(rim.z>0.){float a=rim.z-1.;vec3 o=normalize(t1*rim.x+b1*rim.y);N=n1*cos(a)+o*sin(a);S=cos(a);}
+  P=p+N*h;T=t1;U=uv;room(P,N,.006,E,B);gl_Position=VP*vec4(P,1);}`;
+const CLOTH_FS = COMMON + KEY + TONE + `
+in vec3 P,N,T,E,B;in vec2 U;in float S;out vec4 O;uniform float HALF;
+float h1(float x){return fract(sin(x*127.1+3.7)*43758.5453);}
+float vn(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);float a=h1(i.x+i.y*57.),b=h1(i.x+1.+i.y*57.),c=h1(i.x+i.y*57.+57.),d=h1(i.x+i.y*57.+58.);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
+float band(float x,float c,float w,float f){return smoothstep(-f,f,w-abs(x-c));}
+float stripes(float x,float f){x=abs(x);return max(band(x,.1435,.0040,f),max(band(x,.1525,.0011,f),band(x,.1345,.0011,f)));}
+const vec3 RED=vec3(.43,.034,.036),INK=vec3(.045,.045,.115),CREAM=vec3(.74,.65,.52);
+void main(){vec3 n=normalize(N),v=normalize(eye-P),t=normalize(T-n*dot(T,n)),b=cross(t,n);if(S<0.)b=-b;
+  const float PITCH=.00118;vec2 f=fwidth(U);float fp=max(f.x,f.y)/PITCH,near=1.-smoothstep(.16,.72,fp);
+  float d=HALF-max(abs(U.x),abs(U.y)),front=S*.5+.5;
+  // yarns: warp runs along v, weft along u; 2/1 twill, the front shows mostly warp, the back mostly weft
+  vec2 Y=U/PITCH;float i=floor(Y.x),j=floor(Y.y);float up=step(mod(i+j,3.),1.5);bool warp=S>0.?up>.5:up<.5;vec2 c=fract(Y)*2.-1.;
+  float sw=stripes(U.x,f.x+.0003),sf=stripes(U.y,f.y+.0003);
+  float slw=.86+.28*vn(vec2(U.x/PITCH*.9,U.y*26.)),slf=.86+.28*vn(vec2(U.y/PITCH*.9+91.,U.x*26.));       // slubs: yarns are never even
+  vec3 cw=mix(RED,CREAM,sw)*slw,cf=mix(INK,CREAM,sf)*slf;float share=mix(.26,.76,front);
+  vec3 far=mix(cf,cw,share),al=far;vec3 m=vec3(0,0,1);float gap=0.;
+  if(near>0.){float a=warp?c.x:c.y,l=warp?c.y:c.x;vec3 y=(warp?cw:cf)*(.93+.14*h1((warp?i:j+311.)*1.7));float w=a+.16*(vn(vec2(l*2.+i*7.,j*5.+a))-.5),ph=w*2.6+l*(warp?1.3:-1.3)+h1(i+j*17.)*2.,fib=vn(vec2(ph*4.,l*1.4+(warp?j:i)*9.)),strand=.5+.5*cos(ph*6.2832);float fine=1.-smoothstep(.03,.14,fp);
+    y*=1.+fine*(.30*(strand-.5)+.42*(fib-.5));gap=smoothstep(.45,1.12,abs(w))*.62+pow(abs(l),6.)*.22;
+    al=mix(far,y*(1.12-gap),near);float q=w*.8+fine*.35*sin(ph*6.2832),e=l*l*l*.35;m.xy=(warp?vec2(q,e):vec2(e,q))*near*.75;}
+  m.xy+=(vec2(vn(U*420.),vn(U*420.+37.))-.5)*.16*(1.-near)*(1.-smoothstep(.8,2.5,fp));
+  // hem: folded edge with a seam
+  float along=abs(U.x)>abs(U.y)?U.y:U.x;vec2 od=abs(U.x)>abs(U.y)?vec2(sign(U.x),0):vec2(0,sign(U.y));float fd=max(f.x,f.y);
+  float step1=band(d,.0116,.0007,fd+.0003);m.xy-=od*step1*.9*smoothstep(.0035,.0005,fd);al*=1.-.35*step1;
+  float ph=abs(fract(along/.0034)-.5)*.0034,st=band(d,.0095,.00042,fd*.7+.00012)*smoothstep(-fd*.7-.0001,fd*.7+.0001,.00115-ph);al=mix(al,CREAM*1.05,st*.85*smoothstep(.0022,.0006,fd));al*=1.-.25*band(d,.0095,.0009,fd)*(1.-st);
+  vec3 nn=normalize(t*m.x+b*m.y+n*m.z);if(dot(nn,v)<.02)nn=normalize(nn+v*(.02-dot(nn,v)));
+  float g=dot(n,kz),sh=key(P+n*sign(g)*.0022+kz*.0012);float nv=clamp(dot(nn,v),.02,1.),nl=dot(nn,kz);
+  vec3 L=kcol*sh;float wrap=max(nl*.86+.14,0.)/1.0;wrap*=smoothstep(-.12,.25,g);
+  float occ=1.-gap*.35*near;vec3 col=al/PI*(L*wrap+E*occ);
+  col+=(cw*.6+cf*.4)*.24*(1.-gap*.5*near)/PI*(L*max(-g,0.)*1.25+B*.8);                                                       // light that comes through
+  // sheen: fibre ends that stand up catch light at grazing angles
+  vec3 h=normalize(v+kz);float nh=clamp(dot(nn,h),0.,1.),r=1./.42,D=(2.+r)*pow(max(1.-nh*nh,1e-4),r*.5)/(2.*PI),V=1./(4.*(max(nl,0.)+nv-max(nl,0.)*nv)+1e-3);vec3 sc=mix(sqrt(al),vec3(1),.12)*.20;
+  col+=sc*(L*D*V*max(nl,0.)+E*pow(1.-nv,3.)*.40);
+  // soft streaks along the yarns
+  float tw=dot(b,h),tf=dot(t,h);float sp=mix(pow(max(1.-tf*tf,0.),28.),pow(max(1.-tw*tw,0.),28.),share);col+=L*max(nl,0.)*sp*.045*mix(vec3(1),al*2.,.5);
+  O=vec4(tone(col),1);}`;
+const SOLID_VS = COMMON + `
+layout(location=0)in vec3 p;uniform vec4 at;uniform int kind;out vec3 P,N,E,B;
+void main(){if(kind==3){gl_Position=vec4(p.xz*1.0,.99999,1);P=N=E=B=vec3(0);return;}if(kind==0){P=vec3(sign(p.x)*pow(abs(p.x),1.9)*2.6+F.x,.002,sign(p.z)*pow(abs(p.z),1.9)*2.6+F.z);N=vec3(0,1,0);room(P,N,.004,E,B);}else{N=p;P=at.xyz+p*at.w;room(P,N,kind==1?.006:.012,E,B);}gl_Position=VP*vec4(P,1);}`;
+const SOLID_FS = COMMON + KEY + TONE + `
+in vec3 P,N,E,B;out vec4 O;uniform int kind;uniform vec2 res;
+float h2(vec2 x){return fract(sin(dot(x,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+vec3 studio(vec3 r){float w=smoothstep(.62,.80,dot(r,kz));return mix(vec3(.32,.30,.28),vec3(.75,.74,.73),smoothstep(-.2,.9,r.y))+vec3(3.2,3.,2.7)*w;}
+void main(){if(kind==3){O=vec4(tone(back(gl_FragCoord.xy/res)),1);return;}vec3 n=normalize(N),v=normalize(eye-P);float g=dot(n,kz),sh=g>-.05?key(P+n*.002+kz*.001):0.;vec3 L=kcol*sh*max(g,0.),c;
+  if(kind==0){float a=.95+.05*vn(P.xz*38.)+.03*(vn(P.xz*210.)-.5);vec3 al=vec3(.50,.465,.425)*a;c=al/PI*(L+E);vec3 r=reflect(-v,n);float fr=.03+.25*pow(1.-max(dot(n,v),0.),5.);c+=fr*.15*(E/PI);
+    c=mix(c,back(gl_FragCoord.xy/res),smoothstep(.45,1.5,length(P.xz-F.xz)));}
+  else if(kind==1){vec3 al=vec3(.70,.675,.63);c=al/PI*(L+E);vec3 r=reflect(-v,n);float fr=.04+.96*pow(1.-max(dot(n,v),0.),5.);vec3 o=clamp(E/2.2,0.,1.);c+=fr*studio(r)*o*mix(.35,1.,sh);}
+  else{vec3 r=reflect(-v,n);c=vec3(.95,.70,.36)*(studio(r)*.55*mix(.4,1.,sh)+E*.12);}
+  O=vec4(tone(c),1);}`;
+const DEPTH_VS = `#version 300 es
+precision highp float;precision highp int;layout(location=0)in vec3 p;uniform vec3 ax[36],ay[36],az[36],F;uniform float R;uniform vec4 at;uniform int one;out vec2 q;
+void main(){int i=gl_InstanceID;vec3 o=at.xyz+p*at.w-F;q=vec2(dot(o,ax[i]),dot(o,ay[i]))/R;float z=-dot(o,az[i])/R;vec2 s=one==1?q:(q*.5+.5+vec2(i%6,i/6))/3.-1.;gl_Position=vec4(s,z,1);}`;
+const DEPTH_FS = `#version 300 es
+precision highp float;in vec2 q;void main(){if(max(abs(q.x),abs(q.y))>.995)discard;}`;
+function program(vs, fs) {
+  const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h) }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const a = gl.getActiveUniform(p, i), k = a.name.replace('[0]', ''); u[k] = gl.getUniformLocation(p, a.name) } return { p, u };
+}
+const PC = program(CLOTH_VS, CLOTH_FS), PS = program(SOLID_VS, SOLID_FS), PD = program(DEPTH_VS, DEPTH_FS);
+
+// ---------- light
+const norm = a => { const l = Math.hypot(...a); return a.map(q => q / l) }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const frame = w => { const x = norm(cross(Math.abs(w[1]) > .95 ? [1, 0, 0] : [0, 1, 0], w)); return [x, cross(w, x), w] };
+const KZ = norm([-.62, .92, .38]), K3 = frame(KZ), KCOL = [3.2, 2.98, 2.66], dome = { ax: [], ay: [], az: [], rad: [] };
+for (let i = 0; i < 36; i++) { const y = .06 + .93 * (i + .5) / 36, a = i * 2.39996 + .6, r = Math.sqrt(1 - y * y), w = [r * Math.cos(a), y, r * Math.sin(a)], [x, u] = frame(w); dome.ax.push(...x); dome.ay.push(...u); dome.az.push(...w);
+  const window_ = Math.max(dot(w, KZ), 0) ** 4, rim = Math.max(dot(w, norm([.8, .35, -.6])), 0) ** 3, k = 2 * Math.PI / 36; dome.rad.push(.8 * k * (.50 + .55 * y * .6 + .8 * window_ + .55 * rim), .8 * k * (.51 + .55 * y * .62 + .76 * window_ + .62 * rim), .8 * k * (.53 + .55 * y * .68 + .68 * window_ + .75 * rim)) }
+const depthMap = s => { const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, s, s); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); return { t, f, s } };
+const sampler = cmp => { const s = gl.createSampler(), f = cmp ? gl.LINEAR : gl.NEAREST; for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], ...(cmp ? [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]] : [])]) gl.samplerParameteri(s, k, v); return s };
+const domeMap = depthMap(1024), keyMap = depthMap(1536), cmp = sampler(1), raw = sampler(0);
+
+// ---------- solid shapes: a unit sphere and a floor grid whose cells grow outwards
+const buffer = (type, data, use) => { const b = gl.createBuffer(); gl.bindBuffer(type, b); gl.bufferData(type, data, use || gl.STATIC_DRAW); return b };
+function grid(nu, nv, f) { const p = [], q = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) p.push(...f(i / nu, j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1; q.push(a, c, b, b, c, c + 1) }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buffer(gl.ARRAY_BUFFER, new Float32Array(p)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(q)); return { vao, k: q.length } }
+const round = (u, v) => { const a = u * 2 * Math.PI, b = v * Math.PI; return [Math.sin(b) * Math.cos(a), Math.cos(b), -Math.sin(b) * Math.sin(a)] }, ballMesh = grid(72, 48, round), lowBall = grid(28, 18, round), floorMesh = grid(120, 120, (u, v) => [2 * u - 1, 0, 1 - 2 * v]);
+
+// ---------- cloth surface: the simulated points, one smooth point on every edge (curved by the normals), and a round border strip
+let C = null;
+function cloth(m) {
+  const { face, UV, n, nx, half } = m, E = new Map, mids = [], tri = []; const mid = (a, b) => { const k = Math.min(a, b) * n + Math.max(a, b); if (!E.has(k)) { E.set(k, [n + mids.length, 0]); mids.push([a, b]) } const e = E.get(k); e[1]++; return e[0] };
+  for (let f = 0; f < face.length; f += 3) { const [a, b, c] = [face[f], face[f + 1], face[f + 2]], x = mid(a, b), y = mid(b, c), z = mid(c, a); tri.push(a, x, z, x, b, y, z, y, c, x, y, z) }
+  const N = n + mids.length, next = new Map; mids.forEach(([a, b]) => { const e = E.get(Math.min(a, b) * n + Math.max(a, b)); if (e[1] === 1) for (const [p, q] of [[a, e[0]], [e[0], b]]) { (next.get(p) || next.set(p, []).get(p)).push(q); (next.get(q) || next.set(q, []).get(q)).push(p) } });
+  const loop = [0]; let was = -1, at = 0; for (; ;) { const q = next.get(at).find(k => k !== was); was = at; at = q; if (at === 0) break; loop.push(at) }
+  const M = loop.length, RINGS = 6, total = N + M * RINGS, uv = new Float32Array(2 * total), rim = new Float32Array(3 * total), copy = new Int32Array(M * RINGS), strip = [];
+  for (let i = 0; i < n; i++) { uv[2 * i] = UV[2 * i]; uv[2 * i + 1] = UV[2 * i + 1] } mids.forEach(([a, b], k) => { for (let c = 0; c < 2; c++) uv[2 * (n + k) + c] = (UV[2 * a + c] + UV[2 * b + c]) / 2 });
+  loop.forEach((i, k) => { const u = uv[2 * i], v = uv[2 * i + 1], e = half - 1e-6; const o = norm([Math.abs(u) > e ? Math.sign(u) : 0, Math.abs(v) > e ? Math.sign(v) : 0, 0]); for (let r = 0; r < RINGS; r++) { const q = N + k * RINGS + r; copy[k * RINGS + r] = i; uv[2 * q] = u; uv[2 * q + 1] = v; rim.set([o[0], o[1], 1 + Math.PI * r / (RINGS - 1)], 3 * q); if (r) { const w = N + (k + 1) % M * RINGS + r; strip.push(q - 1, q, w - 1, w - 1, q, w) } } });
+  const vao = gl.createVertexArray(), shadow = gl.createVertexArray(), data = new Float32Array(9 * total); gl.bindVertexArray(vao); const vb = buffer(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 3, gl.FLOAT, false, 36, 12 * k) }
+  buffer(gl.ARRAY_BUFFER, uv); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 0, 0); buffer(gl.ARRAY_BUFFER, rim); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 0, 0); const ib = buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([...tri, ...strip]));
+  gl.bindVertexArray(shadow); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bindVertexArray(null);
+  C = { m, n, N, nx, mids, copy, data, vb, vao, shadow, tris: tri.length, rim: strip.length, half };
+}
+function surface(x) {
+  const { n, N, mids, copy, data: d, m: { face, UV } } = C; for (let i = 0, k = 0; i < n; i++, k += 9) { d[k] = x[3 * i]; d[k + 1] = x[3 * i + 1]; d[k + 2] = x[3 * i + 2]; d[k + 3] = d[k + 4] = d[k + 5] = d[k + 6] = d[k + 7] = d[k + 8] = 0 }
+  for (let f = 0; f < face.length; f += 3) {
+    const a = face[f], b = face[f + 1], c = face[f + 2], i = 9 * a, j = 9 * b, k = 9 * c, px = d[j] - d[i], py = d[j + 1] - d[i + 1], pz = d[j + 2] - d[i + 2], qx = d[k] - d[i], qy = d[k + 1] - d[i + 1], qz = d[k + 2] - d[i + 2], u1 = UV[2 * b] - UV[2 * a], v1 = UV[2 * b + 1] - UV[2 * a + 1], u2 = UV[2 * c] - UV[2 * a], v2 = UV[2 * c + 1] - UV[2 * a + 1], D = Math.sign(u1 * v2 - u2 * v1);
+    const X = (py * qz - pz * qy) * -D, Y = (pz * qx - px * qz) * -D, Z = (px * qy - py * qx) * -D, tx = (px * v2 - qx * v1) * D, ty = (py * v2 - qy * v1) * D, tz = (pz * v2 - qz * v1) * D;
+    for (const o of [i, j, k]) { d[o + 3] += X; d[o + 4] += Y; d[o + 5] += Z; d[o + 6] += tx; d[o + 7] += ty; d[o + 8] += tz }
+  }
+  for (let o = 0; o < 9 * n; o += 9) { const l = 1 / (Math.hypot(d[o + 3], d[o + 4], d[o + 5]) || 1), q = 1 / (Math.hypot(d[o + 6], d[o + 7], d[o + 8]) || 1); d[o + 3] *= l; d[o + 4] *= l; d[o + 5] *= l; d[o + 6] *= q; d[o + 7] *= q; d[o + 8] *= q }
+  for (let k = 0, o = 9 * n; k < mids.length; k++, o += 9) {
+    const a = 9 * mids[k][0], b = 9 * mids[k][1], x = d[b] - d[a], y = d[b + 1] - d[a + 1], z = d[b + 2] - d[a + 2], s = (x * d[a + 3] + y * d[a + 4] + z * d[a + 5]) / 8, t = (x * d[b + 3] + y * d[b + 4] + z * d[b + 5]) / 8;
+    for (let c = 0; c < 3; c++) { d[o + c] = (d[a + c] + d[b + c]) / 2 - s * d[a + 3 + c] + t * d[b + 3 + c]; d[o + 3 + c] = d[a + 3 + c] + d[b + 3 + c]; d[o + 6 + c] = d[a + 6 + c] + d[b + 6 + c] }
+  }
+  for (let k = 0, o = 9 * N; k < copy.length; k++, o += 9) d.copyWithin(o, 9 * copy[k], 9 * copy[k] + 9);
+  gl.bindBuffer(gl.ARRAY_BUFFER, C.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d);
+}
+
+// ---------- camera
+const HOME = { yaw: .5, pitch: .42, zoom: 1 }, cam = { ...HOME, at: [0, .1, 0], fit: 1.6 }; let VP = new Float32Array(16), eye = [0, 0, 1], basis = null, W = 0, Hh = 0, scale = 1, dirty = 1;
+const FOV = 26 * Math.PI / 180;
+function camera() {
+  const { f, t, asp, low, top } = view(), dist = cam.fit / cam.zoom; eye = cam.at.map((a, c) => a + f[c] * dist); eye[1] = Math.max(eye[1], .02);
+  const z = f, x = norm(cross([0, 1, 0], z)), y = cross(z, x), n = .05, r = 12, s = 1 / t, P = [s / asp, 0, 0, 0, 0, s, 0, 0, 0, -(low - top), -(r + n) / (r - n), -1, 0, 0, -2 * r * n / (r - n), 0], V = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let q = 0; for (let k = 0; k < 4; k++) q += P[k * 4 + j] * V[i * 4 + k]; VP[i * 4 + j] = q } basis = { x, y, z, s, asp, low: low - top, dist };
+}
+function view() {                                                                                                    // direction to the eye and the part of the screen that title and panel leave free
+  const free = $('panel').getBoundingClientRect().top, tall = Hh > 1.05 * W, low = free < Hh - 1 ? (Hh - free) / Hh : 0, cy = Math.cos(cam.pitch); return { f: [Math.sin(cam.yaw) * cy, Math.sin(cam.pitch), Math.cos(cam.yaw) * cy], t: Math.tan(FOV / 2), asp: W / Hh, low, top: (tall ? 88 : 8) / Hh };
+}
+function reach() {                                                                                                   // distance from which the whole cloth and the ball fit into that part
+  const { f, t, asp, low, top } = view(), x = norm(cross([0, 1, 0], f)), y = cross(f, x), a = 1 / (t * asp * .95), b = 1 / (t * (1 - low - top) * .95), [u, v, w] = cam.at; let d = .6;
+  const fit = (X, Y, Z, r) => { d = Math.max(d, X * f[0] + Y * f[1] + Z * f[2] + Math.max((Math.abs(X * x[0] + Y * x[1] + Z * x[2]) + r) * a, (Math.abs(X * y[0] + Y * y[1] + Z * y[2]) + r) * b)) };
+  for (let i = 0; i < now.x.length; i += 3) fit(now.x[i] - u, now.x[i + 1] - v, now.x[i + 2] - w, 0); fit(now.c[0] - u, now.c[1] - v, now.c[2] - w, .09); return Math.min(d, 3);
+}
+const project = (X, Y, Z) => { const w = VP[3] * X + VP[7] * Y + VP[11] * Z + VP[15]; return [(VP[0] * X + VP[4] * Y + VP[8] * Z + VP[12]) / w * .5 * W + .5 * W, .5 * Hh - (VP[1] * X + VP[5] * Y + VP[9] * Z + VP[13]) / w * .5 * Hh, w] };
+const ray = (px, py) => { const { x, y, z, s, asp, low } = basis, a = (px / W * 2 - 1) * asp / s, b = (1 - py / Hh * 2 - low) / s; return norm([0, 1, 2].map(c => x[c] * a + y[c] * b - z[c])) };
+
+// ---------- picture
+let now = null, focus = [0, .1, 0]; const RAD = .46;
+function draw() {
+  const px = Math.round(W * dpr * scale), py = Math.round(Hh * dpr * scale); if (canvas.width !== px || canvas.height !== py) { canvas.width = px; canvas.height = py } camera(); surface(now.x);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.useProgram(PD.p); let u = PD.u; gl.uniform3fv(u.F, focus); gl.uniform1f(u.R, RAD);
+  const shadows = (map, one, k) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, map.f); gl.viewport(0, 0, map.s, map.s); gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniform1i(u.one, one); gl.uniform3fv(u.ax, one ? K3[0] : dome.ax); gl.uniform3fv(u.ay, one ? K3[1] : dome.ay); gl.uniform3fv(u.az, one ? K3[2] : dome.az);
+    gl.uniform4f(u.at, 0, 0, 0, 1); gl.bindVertexArray(C.shadow); gl.drawElementsInstanced(gl.TRIANGLES, C.tris, gl.UNSIGNED_SHORT, 0, k); gl.uniform4f(u.at, ...now.c, .0888); gl.bindVertexArray(lowBall.vao); gl.drawElementsInstanced(gl.TRIANGLES, lowBall.k, gl.UNSIGNED_SHORT, 0, k);
+  };
+  shadows(domeMap, 0, 36); shadows(keyMap, 1, 1); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, px, py); gl.clearColor(.8, .78, .75, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  for (const [i, t, s] of [[0, domeMap.t, cmp], [1, keyMap.t, cmp], [2, keyMap.t, raw]]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.bindSampler(i, s) }
+  const use = p => { gl.useProgram(p.p); u = p.u; gl.uniformMatrix4fv(u.VP, false, VP); gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.F, focus); gl.uniform1f(u.R, RAD); gl.uniform1f(u.bounce, p === PC ? .3 : .1); for (const k of ['ax', 'ay', 'az', 'rad']) gl.uniform3fv(u[k], dome[k]); gl.uniform3fv(u.kx, K3[0]); gl.uniform3fv(u.ky, K3[1]); gl.uniform3fv(u.kz, K3[2]); gl.uniform3fv(u.kcol, KCOL); gl.uniform1i(u.dome, 0); gl.uniform1i(u.keyCmp, 1); gl.uniform1i(u.keyRaw, 2) };
+  use(PC); gl.uniform1f(u.HALF, C.half); gl.bindVertexArray(C.vao); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); for (const s of [1, -1]) { gl.uniform1f(u.side, s); gl.cullFace(s > 0 ? gl.BACK : gl.FRONT); gl.drawElements(gl.TRIANGLES, C.tris, gl.UNSIGNED_SHORT, 0) } gl.disable(gl.CULL_FACE); gl.uniform1f(u.side, 1); gl.drawElements(gl.TRIANGLES, C.rim, gl.UNSIGNED_SHORT, 2 * C.tris);
+  use(PS); gl.uniform2f(u.res, px, py); gl.bindVertexArray(ballMesh.vao); gl.uniform1i(u.kind, 1); gl.uniform4f(u.at, ...now.c, .0888); gl.drawElements(gl.TRIANGLES, ballMesh.k, gl.UNSIGNED_SHORT, 0);
+  gl.uniform1i(u.kind, 2); corners().forEach((i, k) => { if (now.pinned[k]) { const o = 9 * i, d = C.data; gl.uniform4f(u.at, d[o] + d[o + 3] * .002, d[o + 1] + d[o + 4] * .002, d[o + 2] + d[o + 5] * .002, .0055); gl.drawElements(gl.TRIANGLES, ballMesh.k, gl.UNSIGNED_SHORT, 0) } });
+  gl.bindVertexArray(floorMesh.vao); for (const k of [0, 3]) { gl.uniform1i(u.kind, k); gl.drawElements(gl.TRIANGLES, floorMesh.k, gl.UNSIGNED_SHORT, 0) }
+}
+const corners = () => [0, C.nx - 1, C.n - C.nx, C.n - 1];
+
+// ---------- the solver: in a Worker, or here (#main)
+const bytes = Uint8Array.from(atob(WASM), c => c.charCodeAt(0)), opt = { js: H.includes('js') }; if (/level=(\d)/.test(H)) opt.level = +RegExp.$1;
+const glue = '\nlet D;self.onmessage=({data:m})=>{if(m.wasm){D=Driver(m.wasm,m.opt,(r,t)=>postMessage(r,t));const A=D.A;postMessage({mesh:{face:A.face.slice(),UV:A.UV,n:A.n,nx:A.nx,half:.195}})}else D(m)}';
+let send, busy = 0, inbox = [], queue = {}; const got = m => { if (m.mesh) { cloth(m.mesh); return } busy = 0; now = m; dirty = 1; stats.states++ };
+const stats = { frames: 0, states: 0, main: [], gaps: [] };
+function here() { const D = Driver(bytes, opt, got), A = D.A; got({ mesh: { face: A.face.slice(), UV: A.UV, n: A.n, nx: A.nx, half: .195 } }); send = D; window.__driver = D }
+if (H.includes('main')) here(); else try { const w = new Worker(URL.createObjectURL(new Blob([$('sim').textContent + glue], { type: 'text/javascript' }))); w.onmessage = e => got(e.data); w.onerror = () => { here(); settings() }; send = m => w.postMessage(m); send({ wasm: bytes, opt }) } catch (e) { here() }
+
+// ---------- controls
+const names = ['wind', 'stiff', 'weight', 'fric'], value = [v => v, v => v, v => 10 ** v, v => v], text = [v => v ? v.toFixed(1) + ' m/s' : 'off', v => (25 * 2 ** v).toFixed(0) + ' N/m', v => (1000 * 10 ** v).toFixed(0) + ' g/m²', v => v.toFixed(2)];
+function settings() { const s = {}; names.forEach((k, i) => { const e = $('s' + i), v = +e.value; s[k] = value[i](v); $('o' + i).textContent = text[i](v); e.style.setProperty('--p', 100 * (v - e.min) / (e.max - e.min) + '%') }); send({ set: s }) }
+names.forEach((_, i) => $('s' + i).addEventListener('input', settings));
+$('pins').innerHTML = ['back left', 'back right', 'front left', 'front right'].map((t, k) => `<button aria-pressed="false" aria-label="Pin ${t} corner"><i></i></button>`).join(''); const pinB = [...$('pins').children]; pinB.forEach((b, k) => b.onclick = () => send({ pin: [k, now && now.pinned[k] ? 0 : 1] }));
+let scene = 'drape'; let snap = 1; const begin = s => { scene = s; snap = 2; send({ scene: s }) }; $('hang').onclick = () => begin('hang'); $('drape').onclick = () => begin('drape');
+$('reset').onclick = () => { names.forEach((_, i) => $('s' + i).value = $('s' + i).defaultValue); Object.assign(cam, HOME); settings(); begin(scene) }; $('info').onclick = () => { $('about').showModal(); $('about').scrollTop = 0 }; $('close').onclick = () => $('about').close(); $('about').onclick = e => { if (e.target === $('about')) $('about').close() };
+
+// ---------- fingers
+const F = new Map; let act = null, pinch = 0;
+function pick(px, py) {
+  const d = ray(px, py), e = eye, x = now.x, f = C.m.face, o = now.c.map((a, c) => e[c] - a), b = dot(o, d), q = b * b - dot(o, o) + .09 ** 2; let best = q > 0 ? { t: -b - Math.sqrt(q), kind: 'ball' } : { t: 1e9 };
+  for (let k = 0; k < f.length; k += 3) {
+    const a = 3 * f[k], b = 3 * f[k + 1], c = 3 * f[k + 2], ux = x[b] - x[a], uy = x[b + 1] - x[a + 1], uz = x[b + 2] - x[a + 2], vx = x[c] - x[a], vy = x[c + 1] - x[a + 1], vz = x[c + 2] - x[a + 2], hx = d[1] * vz - d[2] * vy, hy = d[2] * vx - d[0] * vz, hz = d[0] * vy - d[1] * vx, D = ux * hx + uy * hy + uz * hz; if (Math.abs(D) < 1e-14) continue;
+    const sx = e[0] - x[a], sy = e[1] - x[a + 1], sz = e[2] - x[a + 2], u = (sx * hx + sy * hy + sz * hz) / D; if (u < 0 || u > 1) continue; const wx = sy * uz - sz * uy, wy = sz * ux - sx * uz, wz = sx * uy - sy * ux, v = (d[0] * wx + d[1] * wy + d[2] * wz) / D; if (v < 0 || u + v > 1) continue; const t = (vx * wx + vy * wy + vz * wz) / D;
+    if (t > 0 && t < best.t) best = { t, kind: 'cloth', id: [f[k], f[k + 1], f[k + 2]][u + v < .4 ? 0 : u > v ? 1 : 2] };
+  }
+  let near = null; corners().forEach((i, k) => { const [X, Y, w] = project(x[3 * i], x[3 * i + 1], x[3 * i + 2]), r = Math.hypot(X - px, Y - py); if (r < 24 && w < best.t + .05 && (!near || r < near.r)) near = { r, k, i, w } });
+  if (near) { const i = near.i; best = { kind: 'cloth', id: i, corner: near.k, t: Math.hypot(x[3 * i] - e[0], x[3 * i + 1] - e[1], x[3 * i + 2] - e[2]) } } return best.t < 1e8 ? { ...best, d } : null;
+}
+const point = (p, px, py) => { const d = ray(px, py), k = act.depth / -dot(d, basis.z); return eye.map((a, c) => a + d[c] * k) };
+canvas.addEventListener('pointerdown', e => {
+  if (!now || !C || !basis) return; try { canvas.setPointerCapture(e.pointerId) } catch (x) { } F.set(e.pointerId, [e.clientX, e.clientY]);
+  if (F.size === 2) { if (act && act.kind !== 'view') { act.kind === 'ball' ? send({ goal: null }) : send({ drop: 1 }) } act = { kind: 'pinch' }; const [a, b] = [...F.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return } if (F.size > 1) return;
+  const h = pick(e.clientX, e.clientY); act = { kind: h ? h.kind : 'view', from: [e.clientX, e.clientY], time: performance.now(), corner: h ? h.corner : null, far: 0 }; canvas.classList.add('hold'); if (!h) return;
+  act.depth = -dot(h.d, basis.z) * h.t; const p = point(h, e.clientX, e.clientY); if (h.kind === 'ball') { act.off = now.c.map((a, c) => a - p[c]) } else { const i = 3 * h.id; act.id = h.id; const q = [now.x[i], now.x[i + 1], now.x[i + 2]]; act.depth = -dot(q.map((a, c) => a - eye[c]), basis.z); act.off = [0, 0, 0]; act.p = point(h, e.clientX, e.clientY); if (h.corner == null) send({ grab: { id: h.id, p: act.p } }) }
+});
+canvas.addEventListener('pointermove', e => {
+  if (!F.has(e.pointerId) || !act) { if (now && C && basis && e.pointerType === 'mouse') { const h = pick(e.clientX, e.clientY); canvas.style.cursor = h ? h.corner != null ? 'pointer' : 'grab' : 'move' } return } const [lx, ly] = F.get(e.pointerId); F.set(e.pointerId, [e.clientX, e.clientY]);
+  if (act.kind === 'pinch') { if (F.size < 2) return; const [a, b] = [...F.values()], l = Math.hypot(a[0] - b[0], a[1] - b[1]); cam.zoom = Math.min(Math.max(cam.zoom * l / pinch, .6), 3.6); pinch = l; dirty = 1; return }
+  act.far = Math.max(act.far, Math.hypot(e.clientX - act.from[0], e.clientY - act.from[1]));
+  if (act.kind === 'view') { cam.yaw -= (e.clientX - lx) * .008; cam.pitch = Math.min(Math.max(cam.pitch + (e.clientY - ly) * .006, .06), 1.45); dirty = 1; return }
+  const p = point(null, e.clientX, e.clientY); if (act.kind === 'ball') send({ goal: p.map((a, c) => a + act.off[c]) }); else { if (act.corner != null && act.far > 6) { send({ grab: { id: act.id, p: act.p } }); act.corner = null } if (act.corner == null) send({ to: p }) }
+});
+const up = e => { if (!F.delete(e.pointerId) || !act) return; if (act.kind === 'ball') send({ goal: null }); if (act.kind === 'cloth') { if (act.corner != null) { if (performance.now() - act.time < 500 && e.type === 'pointerup') send({ pin: [act.corner, now.pinned[act.corner] ? 0 : 1] }) } else send({ drop: 1 }) } if (!F.size || act.kind !== 'pinch') { act = null; canvas.classList.remove('hold') } };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = Math.min(Math.max(cam.zoom * Math.exp(-e.deltaY * .0012), .6), 3.6); dirty = 1 }, { passive: false });
+
+// ---------- loop
+let dpr = 1, last = 0, asked = 0, slow = 0, shown = 0; const size = () => { W = innerWidth; Hh = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); dirty = 1 }; addEventListener('resize', size); size(); settings();
+function loop(t) {
+  requestAnimationFrame(loop); const gap = t - last; last = t; if (gap > 500) asked = t;
+  if (!busy && C && !H.includes("still")) { busy = 1; const real = Math.max(t - asked, 0) / 1000; asked = t; send({ tick: real }) }
+  if (!now || !C) return; const a = performance.now();
+  let cx = 0, cy = 0, cz = 0; for (let i = 0; i < now.x.length; i += 3) { const X = now.x[i], Y = now.x[i + 1], Z = now.x[i + 2]; cx += X; cy += Y; cz += Z } const k = 3 / now.x.length, ease = snap ? 1 : 1 - Math.exp(-gap / 400), want = [cx * k, cy * k, cz * k].map((q, c) => q * .62 + now.c[c] * .38);
+  if (gap < 500) for (let c = 0; c < 3; c++) { const g = (want[c] - focus[c]) * ease; focus[c] += g; if (!act || act.kind === 'view') cam.at[c] += ((c === 1 ? Math.max(want[1] * .85, .09) : want[c]) - cam.at[c]) * (snap ? 1 : ease * .6); if (Math.abs(g) > 1e-5) dirty = 1 }
+  if (gap < 500 && !act) { const q = (reach() - cam.fit) * (snap ? 1 : 1 - Math.exp(-gap / 900)); cam.fit += q; if (snap) snap--; if (Math.abs(q) > 1e-5) dirty = 1 }
+  if (dirty) { dirty = 0; draw(); stats.frames++; stats.main.push(performance.now() - a); if (stats.main.length > 600) stats.main.shift() } stats.gaps.push(gap); if (stats.gaps.length > 600) stats.gaps.shift();
+  if (gap > 26 && gap < 500) { if (++slow > 45 && scale > .55) { scale *= .85; slow = 0 } } else slow = Math.max(slow - .5, 0);
+  if (t - shown > 120) { shown = t; const s = now.stat; $('read').innerHTML = `Iterations <b>${s.it}</b> · residual <b>${s.res ? (100 * s.res).toPrecision(2) + ' %' : '0'}</b><br>Step 1/${s.hz || 300} s · speed <b>${Math.round(100 * s.rate)} %</b>`; pinB.forEach((b, k) => { const p = String(!!now.pinned[k]); if (b.getAttribute('aria-pressed') !== p) b.setAttribute('aria-pressed', p) }) }
+}
+requestAnimationFrame(loop); window.__cloth = { stats, cam, get now() { return now }, send: m => send(m), project, get C() { return C }, begin, get scale() { return scale }, set scale(v) { scale = v } };
+</script>
+</body>
+</html>
