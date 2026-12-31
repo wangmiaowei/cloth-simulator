@@ -12,6 +12,26 @@ Drag the cloth, the ball or the background. Pin or release the corners. Change w
 
 An AI coding agent wrote the rule and improved it by trial and score. There is no neural network and no gradient descent on weights. While it solves, the rule learns a small spring model of the cloth. It needs one force evaluation per iteration.
 
+## Use the rule
+
+[`rule.py`](rule.py) is the whole method: 4.9 KB of Python, numpy only. It sees forces and moves, never masses, stiffnesses or positions. [`example.py`](example.py) uses it to solve a hanging square of springs:
+
+```bash
+python3 example.py
+```
+
+```python
+state = rule.init(n)                                               # once, for n points
+move = rule.update(g, g_prev, move, pinned, ring, state)           # once per iteration; then x = x + move
+```
+
+- `g`, `g_prev`: energy gradient (minus the force) now and one iteration ago, `(n, 3)`
+- `move`: the last move, zeros at the start, `(n, 3)`; set it to zero at pinned points
+- `pinned`: which points are held, `(n,)` of bool
+- `ring(v)`: your function that averages an `(n, k)` array over each point and its neighbours
+
+Keep `state`, `g_prev` and `move` from one time step to the next. The rule does not handle cloth passing through itself: that needs a contact force in your gradient.
+
 ## Compared with NeDO
 
 Means over 8 test scenes that were made after the rule was finished:
